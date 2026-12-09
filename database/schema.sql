@@ -124,11 +124,25 @@ create trigger products_touch before update on products
 -- Historial automático cuando cambia el estado del pedido o del pago
 create or replace function log_order_change() returns trigger language plpgsql as $$
 begin
+  -- Mismos textos que muestra el panel administrativo
   if new.status is distinct from old.status then
-    insert into order_history(order_id, event) values (new.id, 'Estado: ' || old.status || ' → ' || new.status);
+    insert into order_history(order_id, event) values (new.id,
+      case new.status
+        when 'cancelado'   then 'Pedido cancelado'
+        when 'nuevo'       then 'Estado cambiado a «Nuevo»'
+        when 'confirmado'  then 'Estado cambiado a «Confirmado»'
+        when 'preparacion' then 'Estado cambiado a «En preparación»'
+        when 'listo'       then 'Estado cambiado a «Listo»'
+        when 'entregado'   then 'Estado cambiado a «Entregado»'
+      end);
   end if;
   if new.pay_status is distinct from old.pay_status then
-    insert into order_history(order_id, event) values (new.id, 'Pago: ' || old.pay_status || ' → ' || new.pay_status);
+    insert into order_history(order_id, event) values (new.id,
+      case new.pay_status
+        when 'pendiente' then 'Pago: pago pendiente'
+        when 'anticipo'  then 'Pago: anticipo recibido'
+        when 'pagado'    then 'Pago: pagado'
+      end);
   end if;
   return new;
 end $$;

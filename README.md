@@ -25,11 +25,17 @@ Los pagos y las existencias son simulados: no se realizan cobros reales.
 | `database/seed.sql` | Productos, cupones y zonas de entrega iniciales |
 
 ## Base de datos
-Diseñada para [Supabase](https://supabase.com) (plan gratuito). Por ahora el sitio guarda los
-datos en el navegador (`localStorage`); estos archivos dejan lista la base para conectarlo.
+Proyecto de [Supabase](https://supabase.com): `czsobthkekngcuckeyvj`.
 
-1. Crea un proyecto en Supabase.
-2. En **SQL Editor**, ejecuta `database/schema.sql` y después `database/seed.sql`.
+Mientras `SB_KEY` esté vacía en `index.html` y `admin.html`, el sitio funciona como prototipo:
+guarda los datos en el navegador (`localStorage`) y el panel usa el PIN de demostración.
+Con la clave puesta, la tienda registra los pedidos en la base de datos y el panel pide
+correo y contraseña.
+
+1. En **SQL Editor**, ejecuta `database/schema.sql` y después `database/seed.sql`.
+2. Copia la **publishable key** (o *anon key*) de **Project Settings → API Keys** en
+   `const SB_KEY = '';` de `index.html` y de `admin.html`. Es pública por diseño; la que nunca
+   debe ir en el sitio es la *secret / service_role key*.
 3. En **Authentication → Users**, crea el usuario de la administradora (correo + contraseña).
 4. En **Authentication → Sign In / Providers**, desactiva **Allow new users to sign up**:
    cualquier usuario con sesión tiene acceso total a los pedidos.

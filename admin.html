@@ -380,6 +380,49 @@ body.adm-page .adm-side{height:100vh}
 <body class="adm-page">
 <div id="adm" role="region" aria-label="Panel administrativo"></div>
 <script>
+/* ================= base de datos (Supabase) =================
+   SB_KEY es la "publishable key" (o "anon key") del proyecto:
+   Supabase → Project Settings → API Keys. Es pública por diseño; la
+   seguridad la ponen las reglas (RLS) de database/schema.sql.
+   Si SB_KEY está vacía, el sitio funciona como antes (todo en este navegador). */
+const SB_URL = 'https://czsobthkekngcuckeyvj.supabase.co';
+const SB_KEY = '';
+const cloud = SB_KEY ? (() => {
+  const SKEY = 'casey5_sb_session';
+  let session = null;
+  try { session = JSON.parse(localStorage.getItem(SKEY)) || null; } catch(e){}
+  const keep = s => { session = s; try { s ? localStorage.setItem(SKEY, JSON.stringify(s)) : localStorage.removeItem(SKEY); } catch(e){} };
+  async function auth(grant, body){
+    const r = await fetch(`${SB_URL}/auth/v1/token?grant_type=${grant}`, { method:'POST', headers:{ apikey:SB_KEY, 'Content-Type':'application/json' }, body:JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error_description || j.msg || j.message || 'No se pudo iniciar sesión');
+    keep({ access_token:j.access_token, refresh_token:j.refresh_token, expires_at:Date.now() + (j.expires_in || 3600) * 1000 });
+  }
+  async function token(){
+    if (!session) return SB_KEY;
+    if (Date.now() > session.expires_at - 60000){
+      try { await auth('refresh_token', { refresh_token:session.refresh_token }); } catch(e){ keep(null); return SB_KEY; }
+    }
+    return session.access_token;
+  }
+  async function req(path, opts = {}){
+    const r = await fetch(SB_URL + path, { ...opts, headers:{ apikey:SB_KEY, Authorization:'Bearer ' + await token(), 'Content-Type':'application/json', ...(opts.headers || {}) } });
+    const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch(e){}
+    if (!r.ok){ if (r.status === 401 && session) keep(null); throw new Error((j && (j.message || j.hint)) || ('Error ' + r.status)); }
+    return j;
+  }
+  return {
+    get signedIn(){ return !!session; },
+    signIn: (email, password) => auth('password', { email, password }),
+    signOut(){ const t = session && session.access_token; keep(null); if (t) fetch(SB_URL + '/auth/v1/logout', { method:'POST', headers:{ apikey:SB_KEY, Authorization:'Bearer ' + t } }).catch(() => {}); },
+    stock: () => req('/rest/v1/products?select=id,stock'),
+    createOrder: o => req('/rest/v1/rpc/create_order', { method:'POST', body:JSON.stringify({ p_order:o }) }),
+    orders: () => req('/rest/v1/orders?select=*,order_items(*),order_history(*)&order=created_at.desc&limit=300'),
+    updateOrder: (id, patch) => req('/rest/v1/orders?id=eq.' + encodeURIComponent(id), { method:'PATCH', headers:{ Prefer:'return=minimal' }, body:JSON.stringify(patch) }),
+  };
+})() : null;
+</script>
+<script>
 const WA = '50488920885';
 const SAB = ['Vainilla','Chocolate','Marmoleado','Sabor especial (+L. 100)'];
 const DEC = ['Navideña roja y dorada','Dorada elegante','Blanca nevada','Con frutos rojos y flores','Otra (descríbela en notas)'];
@@ -486,12 +529,12 @@ const D = id => document.getElementById(id);
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const units = n => n + (n === 1 ? ' unidad' : ' unidades');
 
-let list = store.get('admOrders', []);
+let list = cloud ? [] : store.get('admOrders', []);
 let tab = 'pedidos', sel = null, f = { q:'', st:'todos', del:'todos', pay:'todos', kind:'todos' }, showDetail = false;
-const saveA = () => store.set('admOrders', list);
+const saveA = () => { if (!cloud) store.set('admOrders', list); };
 let authMem = false;
 const canStore = (() => { try { localStorage.setItem('__adm_t','1'); localStorage.removeItem('__adm_t'); return true; } catch(e){ return false; } })();
-const authed = () => { if (authMem) return true; try { return sessionStorage.getItem(C.key + '_adm') === '1'; } catch(e){ return false; } };
+const authed = () => { if (cloud) return cloud.signedIn; if (authMem) return true; try { return sessionStorage.getItem(C.key + '_adm') === '1'; } catch(e){ return false; } };
 
 /* ---------- registro de pedidos desde la tienda ---------- */
 function fromOrder(o, demo){
@@ -507,7 +550,33 @@ function fromOrder(o, demo){
     coupon: cpn && o.t.disc ? { code:cpn.code, label:cpn.label, type:cpn.type, value:cpn.value, when:cpn.when || '' } : null,
     pay:o.pay, payDet:o.payDet || null };
 }
-window.adminRecord = o => { list = store.get('admOrders', []); list.unshift(fromOrder(o)); list = list.slice(0, 300); saveA(); };
+window.adminRecord = o => { if (cloud) return; list = store.get('admOrders', []); list.unshift(fromOrder(o)); list = list.slice(0, 300); saveA(); };
+
+/* ---------- pedidos desde la base de datos (Supabase) ---------- */
+function fromDb(r){
+  const cp = r.coupon_code && DATA.coupons.find(c => c.code === r.coupon_code);
+  return { id:r.id, at:r.created_at, demo:false, status:r.status, payStatus:r.pay_status,
+    history:(r.order_history || []).slice().sort((a,b) => a.at.localeCompare(b.at)).map(h => ({ s:h.event, at:h.at })),
+    customer:{ name:r.customer_name, phone:r.customer_phone },
+    delivery:{ method:r.delivery_method, zone:(DATA.zones[r.zone_id] || {}).n || '', cost:+r.shipping, address:r.address || '', ref:r.address_ref || '' },
+    items:(r.order_items || []).slice().sort((a,b) => a.id - b.id).map(i => ({ custom:!!i.is_custom, pid:i.product_id, name:i.product_name, pres:i.presentation || '', flavor:i.flavor || '', decor:i.decor || '', event:i.event || '', note:i.note || '', date:i.delivery_date || '', qty:i.qty, unit:+i.unit_price, total:+i.line_total })),
+    totals:{ list:+r.subtotal_list, promo:+r.promo, sub:+r.subtotal, disc:+r.discount, ship:+r.shipping, total:+r.total, dep:+r.deposit },
+    coupon: cp ? { code:cp.code, label:cp.label, type:cp.type, value:cp.value, when:cp.when || '' } : r.coupon_code ? { code:r.coupon_code, label:r.coupon_code, type:'', value:0, when:'' } : null,
+    pay:r.pay_method, payDet:r.pay_details || null };
+}
+let cloudBusy = false;
+async function loadCloud(announce){
+  if (!cloud || cloudBusy) return; cloudBusy = true;
+  try {
+    const before = new Set(list.map(o => o.id));
+    const [rows, st] = await Promise.all([cloud.orders(), cloud.stock()]);
+    if (!cloud.signedIn){ shell(); return; }
+    list = (rows || []).map(fromDb);
+    (st || []).forEach(r => { stock[r.id] = r.stock; });
+    if (!root.hidden && authed()){ render(); const nw = list.filter(o => !before.has(o.id)); if (announce && nw.length) note('Nuevo pedido recibido: ' + nw[0].id + ' · ' + L(nw[0].totals.total)); }
+  } catch(e){ if (!cloud.signedIn) shell(); else note('No se pudieron cargar los pedidos: ' + e.message); }
+  finally { cloudBusy = false; }
+}
 
 /* ---------- pedidos de ejemplo (para que el panel no empiece vacío) ---------- */
 function seed(){
@@ -578,7 +647,7 @@ function shell(){
       <div class="adm-sfoot">
         <button data-aact="store">${ic('store')}<span>Ver la tienda</span></button>
         <button data-aact="logout">${ic('out')}<span>Cerrar sesión</span></button>
-        <small>Prototipo académico · los pedidos se guardan en este navegador.</small>
+        <small>${cloud ? 'Los pedidos se guardan en la base de datos.' : 'Prototipo académico · los pedidos se guardan en este navegador.'}</small>
       </div>
     </aside>
     <main class="adm-main" id="admMain"></main>
@@ -588,13 +657,15 @@ function shell(){
       <img src="${logo}" alt="Logo de ${esc(C.brand)}">
       <h1 class="hd">Panel administrativo</h1>
       <p>${esc(C.brand)} · pedidos en línea</p>
-      <div class="adm-pin"><label for="admPin">PIN de acceso</label><input id="admPin" type="password" inputmode="numeric" maxlength="6" autofocus><div class="err" id="admErr"></div>
+      ${cloud ? `<div class="adm-pin"><label for="admEmail">Correo</label><input id="admEmail" type="email" autocomplete="username" style="font-size:16px;letter-spacing:normal;text-align:left">
+        <label for="admPin">Contraseña</label><input id="admPin" type="password" autocomplete="current-password" style="font-size:16px;letter-spacing:normal;text-align:left"><div class="err" id="admErr"></div>
+        <button class="adm-btn" type="button" data-aact="login">Entrar al panel</button></div>` : `<div class="adm-pin"><label for="admPin">PIN de acceso</label><input id="admPin" type="password" inputmode="numeric" maxlength="6" autofocus><div class="err" id="admErr"></div>
         <button class="adm-btn" type="button" data-aact="login">Entrar al panel</button></div>
-      <p class="adm-hint">PIN de demostración: <b>${C.pin}</b></p>
+      <p class="adm-hint">PIN de demostración: <b>${C.pin}</b></p>`}
       <button type="button" class="adm-back" data-aact="store">Volver a la tienda</button>
     </div>
   </div>`;
-  if (authed()) render(); else setTimeout(() => D('admPin')?.focus(), 50);
+  if (authed()) render(); else setTimeout(() => D(cloud ? 'admEmail' : 'admPin')?.focus(), 50);
 }
 function render(){
   if (!D('admMain')) return;
@@ -796,8 +867,10 @@ function vCupones(){
 }
 
 /* ---------- acciones ---------- */
-function setStatus(o, s){ if (o.status === s) return; o.status = s; o.history.push({ s: s === 'cancelado' ? 'Pedido cancelado' : 'Estado cambiado a «' + SLBL[s] + '»', at:new Date().toISOString() }); saveA(); render(); }
-function setPay(o, s){ if (o.payStatus === s) return; o.payStatus = s; o.history.push({ s:'Pago: ' + PSLBL[s].toLowerCase(), at:new Date().toISOString() }); saveA(); render(); }
+function setStatus(o, s){ if (o.status === s) return; const prev = o.status; o.status = s; o.history.push({ s: s === 'cancelado' ? 'Pedido cancelado' : 'Estado cambiado a «' + SLBL[s] + '»', at:new Date().toISOString() }); saveA(); render();
+  if (cloud) cloud.updateOrder(o.id, { status:s }).catch(e => { o.status = prev; o.history.pop(); render(); note('No se guardó el cambio: ' + e.message); }); }
+function setPay(o, s){ if (o.payStatus === s) return; const prev = o.payStatus; o.payStatus = s; o.history.push({ s:'Pago: ' + PSLBL[s].toLowerCase(), at:new Date().toISOString() }); saveA(); render();
+  if (cloud) cloud.updateOrder(o.id, { pay_status:s }).catch(e => { o.payStatus = prev; o.history.pop(); render(); note('No se guardó el cambio: ' + e.message); }); }
 function note(msg){ const t = document.createElement('div'); t.className = 'adm-toast'; t.innerHTML = ic('orders') + '<span>' + esc(msg) + '</span>'; D('adm').appendChild(t); setTimeout(() => t.remove(), 3200); }
 
 D('adm') || document.body.insertAdjacentHTML('beforeend', '<div id="adm" hidden role="region" aria-label="Panel administrativo"></div>');
@@ -815,34 +888,43 @@ root.addEventListener('click', e => {
   else if (d.aact === 'expand'){ const ds = [...root.querySelectorAll('details.li')]; const open = !ds.every(x => x.open); ds.forEach(x => x.open = open); }
   else if (d.aact === 'store'){ if (C.standalone) location.href = C.storeUrl; else location.hash = 'inicio'; }
   else if (d.aact === 'login'){ login(); }
-  else if (d.aact === 'logout'){ authMem = false; try { sessionStorage.removeItem(C.key + '_adm'); } catch(err){} shell(); }
+  else if (d.aact === 'logout'){ authMem = false; if (cloud){ cloud.signOut(); list = []; } try { sessionStorage.removeItem(C.key + '_adm'); } catch(err){} shell(); }
   else if (d.aact === 'cleardemo'){ list = list.filter(x => !x.demo); sel = null; saveA(); render(); note('Se quitaron los pedidos de ejemplo.'); }
 });
 function login(){
+  if (cloud){
+    const em = (D('admEmail')?.value || '').trim(), pw = D('admPin')?.value || '', btn = root.querySelector('[data-aact="login"]');
+    if (!em || !pw){ D('admErr').textContent = 'Escribe tu correo y tu contraseña.'; return; }
+    btn.disabled = true; btn.textContent = 'Entrando…';
+    cloud.signIn(em, pw).then(() => { shell(); loadCloud(); (C.standalone ? window : root).scrollTo(0,0); })
+      .catch(e => { btn.disabled = false; btn.textContent = 'Entrar al panel'; D('admErr').textContent = /invalid/i.test(e.message) ? 'Correo o contraseña incorrectos.' : e.message; });
+    return;
+  }
   const pin = (D('admPin')?.value || '').replace(/\D/g,'');
   if (pin === C.pin){ authMem = true; try { sessionStorage.setItem(C.key + '_adm', '1'); } catch(err){} shell(); (C.standalone ? window : root).scrollTo(0,0); }
   else { D('admErr').textContent = pin ? 'PIN incorrecto. Intenta de nuevo.' : 'Escribe el PIN.'; D('admPin')?.focus(); }
 }
-root.addEventListener('keydown', e => { if (e.target.id === 'admPin' && e.key === 'Enter'){ e.preventDefault(); login(); } });
+root.addEventListener('keydown', e => { if ((e.target.id === 'admPin' || e.target.id === 'admEmail') && e.key === 'Enter'){ e.preventDefault(); login(); } });
 root.addEventListener('input', e => { if (e.target.id === 'admQ'){ f.q = e.target.value; const p = e.target.selectionStart; sel = null; render(); const q = D('admQ'); q.focus(); q.setSelectionRange(p, p); } });
 root.addEventListener('change', e => { if (e.target.id === 'admDel'){ f.del = e.target.value; sel = null; render(); } if (e.target.id === 'admPay'){ f.pay = e.target.value; sel = null; render(); } if (e.target.id === 'admKind'){ f.kind = e.target.value; sel = null; render(); } });
 window.addEventListener('storage', e => {
-  if (!e.key || !e.key.endsWith('admOrders')) return;
+  if (cloud || !e.key || !e.key.endsWith('admOrders')) return;
   const before = list.length; list = store.get('admOrders', []);
   if (!root.hidden && authed()){ render(); if (list.length > before) note('Nuevo pedido recibido: ' + list[0].id + ' · ' + L(list[0].totals.total)); }
 });
 function sync(){
   const on = C.standalone || location.hash === '#admin';
   root.hidden = !on; document.body.classList.toggle('adm-open', on);
-  if (on){ if (canStore || !list.length) list = store.get('admOrders', []); seed(); try { snow.toggle(false); } catch(err){} shell(); (C.standalone ? window : root).scrollTo(0,0); }
+  if (on){ if (!cloud){ if (canStore || !list.length) list = store.get('admOrders', []); seed(); } try { snow.toggle(false); } catch(err){} shell(); if (cloud && authed()) loadCloud(); (C.standalone ? window : root).scrollTo(0,0); }
 }
 window.addEventListener('hashchange', sync);
 if (C.standalone){
-  const reload = () => { if (!canStore) return; const before = list.length; list = store.get('admOrders', []); try { stock = Object.assign({}, initialStock, store.get('stock', {})); } catch(err){} if (authed()) render(); if (list.length > before) note('Nuevo pedido recibido: ' + list[0].id); };
+  const reload = () => { if (cloud){ if (authed()) loadCloud(true); return; } if (!canStore) return; const before = list.length; list = store.get('admOrders', []); try { stock = Object.assign({}, initialStock, store.get('stock', {})); } catch(err){} if (authed()) render(); if (list.length > before) note('Nuevo pedido recibido: ' + list[0].id); };
   window.addEventListener('focus', reload); document.addEventListener('visibilitychange', () => { if (!document.hidden) reload(); });
-  setInterval(() => { if (canStore && store.get('admOrders', []).length !== list.length) reload(); }, 4000);
+  setInterval(() => { if (!cloud && canStore && store.get('admOrders', []).length !== list.length) reload(); }, 4000);
 }
 sync();
+if (cloud) setInterval(() => { if (!root.hidden && authed() && !document.hidden) loadCloud(true); }, 20000);
 })();
 
 </script>
