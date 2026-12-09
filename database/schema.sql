@@ -132,7 +132,7 @@ begin
         when 'nuevo'       then 'Estado cambiado a «Nuevo»'
         when 'confirmado'  then 'Estado cambiado a «Confirmado»'
         when 'preparacion' then 'Estado cambiado a «En preparación»'
-        when 'listo'       then 'Estado cambiado a «Listo»'
+        when 'listo'       then 'Estado cambiado a «Realizado»'
         when 'entregado'   then 'Estado cambiado a «Entregado»'
       end);
   end if;

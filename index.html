@@ -383,6 +383,22 @@ body.adm-open{overflow:hidden}
 .kv span{display:block;color:var(--a-mute);font-size:11.5px;margin-bottom:1px}
 .kv b{display:block;font-weight:600;line-height:1.4}
 .kv.hl b{color:#067647;font-size:14px}
+.inv-3 .inv-box{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.inv-3 .kv{display:grid;grid-template-columns:minmax(84px,38%) minmax(0,1fr);gap:12px;align-items:baseline;padding:6px 0}
+.inv-3 .kv span{margin:0}
+.inv-3 .kv b{text-align:right}
+.inv-3 .box-foot{margin-top:auto;padding-top:10px}
+.inv-3 .maplink{margin-top:0}
+.inv-next{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:14px;padding:14px 18px;border:1px solid var(--a-line);border-radius:16px;background:color-mix(in srgb,var(--a-bg) 60%,#fff)}
+.inv-next p{margin:0;font-size:13.5px;color:var(--a-mute)}
+.inv-next p b{display:block;color:var(--a-ink);font-size:15px}
+.inv-next .adm-btn{padding:13px 22px;font-size:15px;border-radius:14px;min-width:240px}
+.inv-next .adm-btn svg{width:18px;height:18px}
+.inv-next .adm-btn.done-btn{background:#067647}
+.inv-next.is-done{border-color:#ABEFC6;background:#ECFDF3}
+.inv-next .ok{display:inline-flex;align-items:center;gap:8px;font-weight:700;color:#067647;font-size:15px}
+.inv-next .ok svg{width:20px;height:20px}
+@media print{.inv-next{display:none !important}}
 .maplink{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:12.5px}
 .maplink svg{width:15px;height:15px}
 .inv-strip{display:flex;gap:14px;flex-wrap:wrap;margin:4px 0 16px}
@@ -1489,11 +1505,12 @@ const SV = {
   chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
   map:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14"/>',
   trash:'<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>',
+  check:'<path d="M20 6 9 17l-5-5"/>',
 };
 const ic = (n, cls='') => `<svg class="ai ${cls}" viewBox="0 0 24 24" aria-hidden="true">${SV[n]}</svg>`;
 const C = ADMCFG;
 const framed = (() => { try { return window.self !== window.top; } catch(e){ return true; } })();
-const STATUS = [['nuevo','Nuevo'],['confirmado','Confirmado'],['preparacion','En preparación'],['listo','Listo'],['entregado','Entregado']];
+const STATUS = [['nuevo','Nuevo'],['confirmado','Confirmado'],['preparacion','En preparación'],['listo','Realizado'],['entregado','Entregado']];
 const SLBL = Object.fromEntries(STATUS.concat([['cancelado','Cancelado']]));
 const PSLBL = { pendiente:'Pago pendiente', anticipo:'Anticipo recibido', pagado:'Pagado' };
 const PAYN = { card:'Tarjeta de crédito o débito', transfer:'Transferencia bancaria', cash:'Efectivo' };
@@ -1597,7 +1614,7 @@ const mapUrl = q => 'https://www.google.com/maps/search/?api=1&query=' + encodeU
 const pending = o => o.status === 'cancelado' || o.payStatus === 'pagado' ? 0 : o.totals.total - (o.payStatus === 'anticipo' ? o.totals.dep : 0);
 function filtered(){
   const q = f.q.toLowerCase();
-  return list.filter(o => (f.st === 'todos' || o.status === f.st) && (f.del === 'todos' || o.delivery.method === f.del) && (f.pay === 'todos' || o.pay === f.pay) && (f.kind === 'todos' || (f.kind === 'custom') === isCustom(o))
+  return list.filter(o => (f.st === 'todos' ? !['entregado','cancelado'].includes(o.status) : o.status === f.st) && (f.del === 'todos' || o.delivery.method === f.del) && (f.pay === 'todos' || o.pay === f.pay) && (f.kind === 'todos' || (f.kind === 'custom') === isCustom(o))
     && (!q || (o.id + ' ' + o.customer.name + ' ' + o.customer.phone + ' ' + o.items.map(i => i.name).join(' ') + ' ' + (o.coupon ? o.coupon.code : '')).toLowerCase().includes(q)));
 }
 const payDetail = o => { const d = o.payDet || {};
@@ -1656,7 +1673,7 @@ function vPedidos(){
   if (sel && !list.find(o => o.id === sel)) sel = null;
   if (!sel && rows.length) sel = rows[0].id;
   const cur = list.find(o => o.id === sel);
-  const chips = [['todos','Todos']].concat(STATUS, [['cancelado','Cancelados']]);
+  const chips = [['todos','Pendientes']].concat(STATUS, [['cancelado','Cancelados']]);
   return `
   <div class="adm-top"><div><h2 class="hd">Pedidos</h2><p>${cap(new Date().toLocaleDateString('es-HN', { weekday:'long', day:'numeric', month:'long', year:'numeric' }))}</p></div>
     <span class="adm-live"><i></i>Recibiendo pedidos de la tienda</span></div>
@@ -1672,9 +1689,9 @@ function vPedidos(){
     <select class="adm-sel" id="admDel" aria-label="Filtrar por entrega"><option value="todos">Toda entrega</option><option value="delivery" ${f.del === 'delivery' ? 'selected' : ''}>Delivery</option><option value="pickup" ${f.del === 'pickup' ? 'selected' : ''}>Retiro en local</option></select>
     <select class="adm-sel" id="admPay" aria-label="Filtrar por pago"><option value="todos">Todo pago</option>${Object.entries(PAYN).map(([k,v]) => `<option value="${k}" ${f.pay === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
   </div>
-  <div class="adm-chips" style="margin:-4px 0 16px">${chips.map(([k,v]) => `<button class="adm-chip ${f.st === k ? 'on' : ''}" data-ast="${k}">${v} <span style="opacity:.55">${k === 'todos' ? list.length : list.filter(o => o.status === k).length}</span></button>`).join('')}</div>
+  <div class="adm-chips" style="margin:-4px 0 16px">${chips.map(([k,v]) => `<button class="adm-chip ${f.st === k ? 'on' : ''}" data-ast="${k}">${v} <span style="opacity:.55">${k === 'todos' ? list.filter(o => !['entregado','cancelado'].includes(o.status)).length : list.filter(o => o.status === k).length}</span></button>`).join('')}</div>
   <div class="adm-split ${showDetail ? 'show' : ''}">
-    <div class="adm-list">${rows.length ? rows.map(row).join('') : `<div class="adm-empty">No hay pedidos con esos filtros.</div>`}
+    <div class="adm-list">${rows.length ? rows.map(row).join('') : `<div class="adm-empty">${f.st === 'todos' ? 'No hay pedidos pendientes. Los entregados están en la pestaña «Entregado».' : 'No hay pedidos con esos filtros.'}</div>`}
       ${list.some(o => o.demo) ? `<button class="adm-btn ghost sm" data-aact="cleardemo" style="margin-top:6px">${ic('trash')}Quitar pedidos de ejemplo</button>` : ''}</div>
     <div class="adm-detail">${cur ? invoice(cur) : `<div class="adm-empty">Cuando un cliente confirme un pedido en la tienda, aparecerá aquí con todo su detalle.</div>`}</div>
   </div>`;
@@ -1712,15 +1729,20 @@ function invoice(o){
     <div class="inv-body">
       <div class="inv-kind ${cust ? 'k-c' : 'k-n'}">${ic(cust ? 'star' : 'grid')}<div><b>${kindLbl(o)}</b><span>${cust ? 'El cliente diseñó al menos un producto en «Personalizar pedido»: revisa sabor, decoración, evento y notas antes de preparar.' : 'Compra directa desde el catálogo, con las opciones estándar de cada producto.'}</span></div></div>
       <div class="inv-3">
-        <div class="inv-box"><h4>${ic('user')}Cliente</h4><p class="big">${esc(o.customer.name)}</p><p>WhatsApp: <a href="${wa}" target="_blank" rel="noopener">${esc(o.customer.phone)}</a></p>${o.demo ? '<p class="m">Pedido de ejemplo</p>' : '<p class="m">Pedido hecho en la tienda en línea</p>'}</div>
+        <div class="inv-box"><h4>${ic('user')}Cliente</h4><p class="big">${esc(o.customer.name)}</p>${kv('WhatsApp', `<a href="${wa}" target="_blank" rel="noopener">${esc(o.customer.phone)}</a>`)}${kv('Tipo', cust ? 'Personalizado' : 'Del catálogo')}${kv('Productos', nD + ' · ' + units(nU))}${kv('Total', L(T.total))}<div class="box-foot"><p class="m">${o.demo ? 'Pedido de ejemplo' : 'Pedido hecho en la tienda en línea'}</p></div></div>
         <div class="inv-box"><h4>${ic(dlv ? 'truck' : 'pin')}${dlv ? 'Delivery a domicilio' : 'Retiro en el local'}</h4>
           ${dlv
             ? kv('Zona', esc(o.delivery.zone)) + kv('Dirección exacta', esc(o.delivery.address)) + (o.delivery.ref ? kv('Referencia', esc(o.delivery.ref)) : '') + kv('Costo de envío', T.ship ? L(T.ship) : 'Gratis (cupón)')
             : kv('Lugar de retiro', esc(C.pickup)) + kv('Costo de envío', 'Sin costo')}
-          ${kv(dates.length > 1 ? 'Fechas de entrega' : 'Fecha de entrega', dates.map(fday).join(' · ') || '—')}
-          <a class="maplink" href="${mapUrl(dlv ? o.delivery.address + ', La Ceiba, Atlántida, Honduras' : C.mapq)}" target="_blank" rel="noopener">${ic('map')}${dlv ? 'Ver la dirección en el mapa' : 'Ver el local en el mapa'}</a></div>
-        <div class="inv-box"><h4>${ic(PAYI[o.pay])}Pago</h4><p class="big">${PAYN[o.pay]}</p>${payRows}<p style="margin-top:8px"><span class="st ps-${o.payStatus}">${PSLBL[o.payStatus]}</span></p></div>
+          ${kv(dates.length > 1 ? 'Entregas' : 'Entrega', dates.map(x => new Date(x + 'T12:00').toLocaleDateString('es-HN', { weekday:'short', day:'numeric', month:'short' })).join('<br>') || '—')}
+          <div class="box-foot"><a class="maplink" href="${mapUrl(dlv ? o.delivery.address + ', La Ceiba, Atlántida, Honduras' : C.mapq)}" target="_blank" rel="noopener">${ic('map')}${dlv ? 'Ver la dirección en el mapa' : 'Ver el local en el mapa'}</a></div></div>
+        <div class="inv-box"><h4>${ic(PAYI[o.pay])}Pago</h4><p class="big">${PAYN[o.pay]}</p>${payRows}<div class="box-foot"><span class="st ps-${o.payStatus}">${PSLBL[o.payStatus]}</span></div></div>
       </div>
+      ${o.status === 'cancelado' ? '' : o.status === 'entregado'
+        ? `<div class="inv-next is-done"><span class="ok">${ic('check')}Pedido entregado</span><p>Este pedido ya se entregó al cliente.</p></div>`
+        : o.status === 'listo'
+          ? `<div class="inv-next"><p><b>Pedido realizado</b>Cuando el cliente lo reciba, márcalo como entregado.</p><button class="adm-btn done-btn" data-anext="entregado">${ic('check')}Pedido entregado</button></div>`
+          : `<div class="inv-next"><p><b>¿Ya está listo?</b>Márcalo como realizado cuando termines de prepararlo.</p><button class="adm-btn" data-anext="listo">${ic('check')}Marcar como realizado</button></div>`}
       <div class="inv-h"><h3 class="hd">${nD} ${nD === 1 ? 'producto' : 'productos diferentes'}</h3><span>${units(nU)} en total</span></div>
       <div class="li-tools"><span>Toca cada producto para ver ${cust ? 'lo que el cliente personalizó' : 'su detalle'}.</span><button class="adm-btn ghost sm" data-aact="expand">Abrir o cerrar todos</button></div>
       <div class="li-list">${groupItems(o).map((i, k, arr) => { const p = prod(i.pid) || {}; const promo = i.total < i.unit * i.qty;
@@ -1858,6 +1880,7 @@ root.addEventListener('click', e => {
   else if (d.ast){ f.st = d.ast; sel = null; render(); }
   else if (d.aset && o){ setStatus(o, d.aset); }
   else if (d.apay && o){ setPay(o, d.apay); }
+  else if (d.anext && o){ setStatus(o, d.anext); if (d.anext === 'entregado'){ sel = null; showDetail = false; render(); note('Pedido ' + o.id + ' entregado. Lo encuentras en la pestaña «Entregado».'); } }
   else if (d.aact === 'back'){ showDetail = false; render(); }
   else if (d.aact === 'print'){ root.querySelectorAll('details.li').forEach(x => x.open = true); window.print(); }
   else if (d.aact === 'expand'){ const ds = [...root.querySelectorAll('details.li')]; const open = !ds.every(x => x.open); ds.forEach(x => x.open = open); }
