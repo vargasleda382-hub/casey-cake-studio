@@ -399,6 +399,59 @@ body.adm-open{overflow:hidden}
 .inv-next .ok{display:inline-flex;align-items:center;gap:8px;font-weight:700;color:#067647;font-size:15px}
 .inv-next .ok svg{width:20px;height:20px}
 @media print{.inv-next{display:none !important}}
+/* franja superior: tipo de pedido + botón de acción, dentro de la tarjeta */
+.inv-top{display:flex;gap:12px;align-items:stretch;margin-bottom:12px}
+.inv-top .inv-kind{flex:1 1 auto;min-width:0;margin:0}
+.inv-next{display:flex;align-items:stretch;margin:0;padding:0;border:0;background:none;box-shadow:none;flex:0 0 auto}
+.inv-next .adm-btn{min-width:230px;min-height:100%;padding:10px 22px;font-size:15px;border-radius:14px;white-space:nowrap}
+.inv-next.is-done{align-items:center;padding:0 18px;border:1px solid #ABEFC6;border-radius:14px;background:#ECFDF3}
+/* encabezado, aviso y tarjetas más compactos */
+.inv-head{padding:16px 24px 14px}
+.inv-org img{width:50px;height:50px}
+.inv-org b{font-size:20px}
+.inv-body{padding:16px 22px 22px}
+.inv-kind{padding:10px 14px}
+.inv-kind b{font-size:14px}
+.inv-3 .inv-box{padding:12px 14px}
+.inv-3 .inv-box h4{margin-bottom:6px}
+.inv-3 .kv{padding:4px 0}
+.inv-3 .box-foot{padding-top:6px}
+/* vista principal corta + ventana flotante con el detalle completo */
+.inv-more{display:none}
+.inv.full .inv-more{display:block}
+.inv-top .inv-full-btn{flex:0 0 auto;white-space:nowrap;border-radius:14px;padding:10px 18px;font-size:14px;background:var(--a-card)}
+.adm-modal{position:fixed;inset:0;z-index:200;background:rgba(18,12,6,.62);overflow:auto;padding:0 20px 40px;display:flex;justify-content:center;align-items:flex-start}
+.adm-mbox{width:100%;max-width:1080px;margin-top:24px}
+.adm-mbar{position:sticky;top:0;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--a-card);border-radius:16px;padding:10px 12px 10px 18px;margin-bottom:12px;box-shadow:0 10px 30px -15px rgba(0,0,0,.6)}
+.adm-mbar b{font-size:15px}
+.inv-hist{display:none !important}
+.adm-mbox .inv-actions,.inv.full .inv-top,.inv.full .li-tools,.inv.full .inv-legal{display:none !important}
+.adm-macts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.adm-mcancel{background:#B42318}
+.adm-mbox{max-width:1180px}
+.adm-mbar{padding:8px 10px 8px 18px;margin-bottom:10px}
+.inv.full .inv-head{padding:12px 20px}
+.inv.full .inv-body{padding:14px 18px 16px}
+.inv.full .inv-more{display:grid;grid-template-columns:minmax(0,1fr) 330px;column-gap:16px;align-items:start}
+.inv.full .inv-h{grid-column:1;grid-row:1;margin:14px 0 8px}
+.inv.full .inv-h h3{font-size:18px}
+.inv.full .li-list{grid-column:1;grid-row:2;max-height:max(150px,calc(100vh - 600px));overflow:auto;padding-right:4px}
+.inv.full .li-list > .li{flex-shrink:0}
+.inv.full .li summary{grid-template-columns:auto 46px minmax(0,1fr) auto auto 24px;padding:8px 14px;gap:12px}
+.inv.full .li summary img{width:46px;height:46px}
+.inv.full .li{margin-bottom:6px}
+.inv.full .inv-bottom{align-items:stretch;width:100%}
+.inv.full .inv-bottom > *{width:100%;box-sizing:border-box}
+.inv.full .inv-tot div{gap:12px}
+.inv.full .inv-bottom{grid-column:2;grid-row:1 / span 2;display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.inv.full .inv-tot div{padding:6px 14px}
+.inv.full .inv-tot .T{padding:10px 14px}
+.pay-seg{display:flex;width:100%}
+.pay-seg button{flex:1;padding:8px 6px}
+@media (max-width:1023px){.inv.full .inv-more{display:block}.inv.full .li-list{max-height:none}.adm-macts{justify-content:flex-start}}
+@media print{.adm-modal{display:none !important}.inv-more{display:block !important}}
+@media (max-width:640px){.inv-top .inv-full-btn{width:100%}.adm-modal{padding:0 8px 30px}.adm-mbox{margin-top:10px}}
+@media (max-width:640px){.inv-head{padding:16px}.inv-body{padding:16px 14px}.inv-top{flex-direction:column}.inv-next .adm-btn{min-width:0;width:100%;min-height:46px}}
 .maplink{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:12.5px}
 .maplink svg{width:15px;height:15px}
 .inv-strip{display:flex;gap:14px;flex-wrap:wrap;margin:4px 0 16px}
@@ -1522,7 +1575,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const units = n => n + (n === 1 ? ' unidad' : ' unidades');
 
 let list = cloud ? [] : store.get('admOrders', []);
-let tab = 'pedidos', sel = null, f = { q:'', st:'todos', del:'todos', pay:'todos', kind:'todos' }, showDetail = false;
+let tab = 'pedidos', sel = null, f = { q:'', st:'todos', del:'todos', pay:'todos', kind:'todos' }, showDetail = false, fullView = false;
 const saveA = () => { if (!cloud) store.set('admOrders', list); };
 let authMem = false;
 const canStore = (() => { try { localStorage.setItem('__adm_t','1'); localStorage.removeItem('__adm_t'); return true; } catch(e){ return false; } })();
@@ -1556,13 +1609,16 @@ function fromDb(r){
     coupon: cp ? { code:cp.code, label:cp.label, type:cp.type, value:cp.value, when:cp.when || '' } : r.coupon_code ? { code:r.coupon_code, label:r.coupon_code, type:'', value:0, when:'' } : null,
     pay:r.pay_method, payDet:r.pay_details || null };
 }
-let cloudBusy = false;
+let cloudBusy = false, cloudSig = '';
 async function loadCloud(announce){
   if (!cloud || cloudBusy) return; cloudBusy = true;
   try {
     const before = new Set(list.map(o => o.id));
     const [rows, st] = await Promise.all([cloud.orders(), cloud.stock()]);
     if (!cloud.signedIn){ shell(); return; }
+    const sig = JSON.stringify([rows, st]);
+    if (sig === cloudSig && list.length) return;
+    cloudSig = sig;
     list = (rows || []).map(fromDb);
     (st || []).forEach(r => { stock[r.id] = r.stock; });
     if (!root.hidden && authed()){ render(); const nw = list.filter(o => !before.has(o.id)); if (announce && nw.length) note('Nuevo pedido recibido: ' + nw[0].id + ' · ' + L(nw[0].totals.total)); }
@@ -1661,10 +1717,13 @@ function shell(){
 }
 function render(){
   if (!D('admMain')) return;
+  const mo0 = root.querySelector('.adm-modal'), ms0 = mo0 ? mo0.scrollTop : 0, ll0 = root.querySelector('.adm-mbox .li-list'), ls0 = ll0 ? ll0.scrollTop : 0;
   document.querySelectorAll('[data-atab]').forEach(b => b.classList.toggle('on', b.dataset.atab === tab));
   const nn = list.filter(o => o.status === 'nuevo').length; const cnt = D('admNew'); if (cnt){ cnt.textContent = nn || ''; cnt.style.display = nn ? '' : 'none'; }
   D('admMain').classList.toggle('dmode', showDetail && tab === 'pedidos');
   D('admMain').innerHTML = tab === 'pedidos' ? vPedidos() : tab === 'productos' ? vProductos() : tab === 'estadisticas' ? vStats() : vCupones();
+  const mo1 = root.querySelector('.adm-modal'); if (mo1) mo1.scrollTop = ms0;
+  const ll1 = root.querySelector('.adm-mbox .li-list'); if (ll1) ll1.scrollTop = ls0;
 }
 function vPedidos(){
   const L0 = live(), sales = L0.reduce((a,o) => a + o.totals.total, 0), disc = L0.reduce((a,o) => a + o.totals.disc, 0), withC = L0.filter(o => o.coupon).length;
@@ -1694,7 +1753,7 @@ function vPedidos(){
     <div class="adm-list">${rows.length ? rows.map(row).join('') : `<div class="adm-empty">${f.st === 'todos' ? 'No hay pedidos pendientes. Los entregados están en la pestaña «Entregado».' : 'No hay pedidos con esos filtros.'}</div>`}
       ${list.some(o => o.demo) ? `<button class="adm-btn ghost sm" data-aact="cleardemo" style="margin-top:6px">${ic('trash')}Quitar pedidos de ejemplo</button>` : ''}</div>
     <div class="adm-detail">${cur ? invoice(cur) : `<div class="adm-empty">Cuando un cliente confirme un pedido en la tienda, aparecerá aquí con todo su detalle.</div>`}</div>
-  </div>`;
+  </div>${fullView && cur ? `<div class="adm-modal" data-modal="1" role="dialog" aria-modal="true" aria-label="Detalle completo del pedido"><div class="adm-mbox"><div class="adm-mbar"><b>Detalle completo · <span class="mono">${cur.id}</span></b><div class="adm-macts"><a class="adm-btn wa sm" href="https://wa.me/504${cur.customer.phone.replace(/\D/g,'').slice(-8)}" target="_blank" rel="noopener" style="text-decoration:none">${ic('wa')}Escribir al cliente</a>${framed ? '' : `<button class="adm-btn ghost sm" data-aact="print">${ic('print')}Imprimir</button>`}${cur.status === 'cancelado' ? `<button class="adm-btn ghost sm" data-aset="nuevo">Reactivar pedido</button>` : `<button class="adm-btn sm adm-mcancel" data-aset="cancelado">${ic('trash')}Cancelar pedido</button>`}<button class="adm-btn ghost sm" data-aact="closefull">✕ Cerrar</button></div></div>${invoice(cur, true)}</div></div>` : ''}`;
 }
 function row(o){
   const n = o.items.reduce((a,i) => a + i.qty, 0);
@@ -1706,7 +1765,7 @@ function row(o){
     <div class="r3"><span class="st st-${o.status}">${SLBL[o.status]}</span><span class="adm-tag">${ic(o.delivery.method === 'delivery' ? 'truck' : 'pin')}${o.delivery.method === 'delivery' ? 'Delivery' : 'Retiro'}</span><span class="adm-tag">${ic(PAYI[o.pay])}${o.pay === 'card' ? 'Tarjeta' : o.pay === 'transfer' ? 'Transferencia' : 'Efectivo'}</span>${o.coupon ? `<span class="adm-tag">${ic('tag')}${esc(o.coupon.code)}</span>` : ''}<span class="tot">${L(o.totals.total)}</span></div>
   </button>`;
 }
-function invoice(o){
+function invoice(o, full){
   const T = o.totals, dates = [...new Set(o.items.map(i => i.date).filter(Boolean))].sort();
   const logo = (typeof ADMLOGO !== 'undefined' && ADMLOGO) || document.querySelector('header a[href="#inicio"] img')?.src || '';
   const wa = 'https://wa.me/504' + o.customer.phone.replace(/\D/g,'').slice(-8) + '?text=' + encodeURIComponent(`Hola ${o.customer.name.split(' ')[0]}, te escribimos de ${C.brand} sobre tu pedido ${o.id}.`);
@@ -1721,13 +1780,17 @@ function invoice(o){
     payRows = kv('Total a cobrar', L(T.total)) + kv('El cliente paga con', L(paid)) + kv('Cambio a devolver', chg ? L(chg) : 'Sin cambio (monto exacto)', 'hl') + kv('Dónde se cobra', dlv ? 'Al entregar (repartidor)' : 'En el local'); }
   return `
   <button class="adm-btn ghost sm adm-dback" data-aact="back">${ic('back')}Volver a la lista</button>
-  <article class="inv" id="admInv">
+  <article class="inv ${full ? 'full' : ''}" id="${full ? 'admInvFull' : 'admInv'}">
     <header class="inv-head">
       <div class="inv-org"><img src="${logo}" alt=""><div><b>${esc(C.brand)}</b><span>${esc(C.address)}</span><span>WhatsApp ${esc(C.phone)}</span></div></div>
       <div class="inv-no"><div class="kbig ${cust ? 'k-c' : 'k-n'}">${ic(cust ? 'star' : 'grid')}${cust ? 'Personalizado' : 'Normal'}</div><div class="n mono">${o.id}</div><div class="d">Recibido el ${new Date(o.at).toLocaleString('es-HN', { dateStyle:'long', timeStyle:'short' })}</div><span class="st st-${o.status}">${SLBL[o.status]}</span></div>
     </header>
     <div class="inv-body">
-      <div class="inv-kind ${cust ? 'k-c' : 'k-n'}">${ic(cust ? 'star' : 'grid')}<div><b>${kindLbl(o)}</b><span>${cust ? 'El cliente diseñó al menos un producto en «Personalizar pedido»: revisa sabor, decoración, evento y notas antes de preparar.' : 'Compra directa desde el catálogo, con las opciones estándar de cada producto.'}</span></div></div>
+      <div class="inv-top"><div class="inv-kind ${cust ? 'k-c' : 'k-n'}">${ic(cust ? 'star' : 'grid')}<div><b>${kindLbl(o)}</b><span>${cust ? 'Revisa sabor, decoración, evento y notas antes de preparar.' : 'Compra directa del catálogo.'}</span></div></div>${full ? '' : `<button class="adm-btn ghost inv-full-btn" data-aact="full">${ic('orders')}Ver detalle completo</button>`}${o.status === 'cancelado' ? '' : o.status === 'entregado'
+        ? `<div class="inv-next is-done"><span class="ok">${ic('check')}Pedido entregado</span></div>`
+        : o.status === 'listo'
+          ? `<div class="inv-next"><button class="adm-btn done-btn" data-anext="entregado">${ic('check')}Pedido entregado</button></div>`
+          : `<div class="inv-next"><button class="adm-btn" data-anext="listo">${ic('check')}Marcar como realizado</button></div>`}</div>
       <div class="inv-3">
         <div class="inv-box"><h4>${ic('user')}Cliente</h4><p class="big">${esc(o.customer.name)}</p>${kv('WhatsApp', `<a href="${wa}" target="_blank" rel="noopener">${esc(o.customer.phone)}</a>`)}${kv('Tipo', cust ? 'Personalizado' : 'Del catálogo')}${kv('Productos', nD + ' · ' + units(nU))}${kv('Total', L(T.total))}<div class="box-foot"><p class="m">${o.demo ? 'Pedido de ejemplo' : 'Pedido hecho en la tienda en línea'}</p></div></div>
         <div class="inv-box"><h4>${ic(dlv ? 'truck' : 'pin')}${dlv ? 'Delivery a domicilio' : 'Retiro en el local'}</h4>
@@ -1736,13 +1799,9 @@ function invoice(o){
             : kv('Lugar de retiro', esc(C.pickup)) + kv('Costo de envío', 'Sin costo')}
           ${kv(dates.length > 1 ? 'Entregas' : 'Entrega', dates.map(x => new Date(x + 'T12:00').toLocaleDateString('es-HN', { weekday:'short', day:'numeric', month:'short' })).join('<br>') || '—')}
           <div class="box-foot"><a class="maplink" href="${mapUrl(dlv ? o.delivery.address + ', La Ceiba, Atlántida, Honduras' : C.mapq)}" target="_blank" rel="noopener">${ic('map')}${dlv ? 'Ver la dirección en el mapa' : 'Ver el local en el mapa'}</a></div></div>
-        <div class="inv-box"><h4>${ic(PAYI[o.pay])}Pago</h4><p class="big">${PAYN[o.pay]}</p>${payRows}<div class="box-foot"><span class="st ps-${o.payStatus}">${PSLBL[o.payStatus]}</span></div></div>
+        <div class="inv-box"><h4>${ic(PAYI[o.pay])}Pago</h4><p class="big">${PAYN[o.pay]}</p>${payRows}<div class="box-foot">${full ? `<div class="adm-seg pay-seg">${Object.entries(PSLBL).filter(([k]) => k !== 'anticipo' || T.dep).map(([k,v]) => `<button class="${o.payStatus === k ? 'on' : ''}" data-apay="${k}">${v}</button>`).join('')}</div>` : `<span class="st ps-${o.payStatus}">${PSLBL[o.payStatus]}</span>`}</div></div>
       </div>
-      ${o.status === 'cancelado' ? '' : o.status === 'entregado'
-        ? `<div class="inv-next is-done"><span class="ok">${ic('check')}Pedido entregado</span><p>Este pedido ya se entregó al cliente.</p></div>`
-        : o.status === 'listo'
-          ? `<div class="inv-next"><p><b>Pedido realizado</b>Cuando el cliente lo reciba, márcalo como entregado.</p><button class="adm-btn done-btn" data-anext="entregado">${ic('check')}Pedido entregado</button></div>`
-          : `<div class="inv-next"><p><b>¿Ya está listo?</b>Márcalo como realizado cuando termines de prepararlo.</p><button class="adm-btn" data-anext="listo">${ic('check')}Marcar como realizado</button></div>`}
+      <div class="inv-more">
       <div class="inv-h"><h3 class="hd">${nD} ${nD === 1 ? 'producto' : 'productos diferentes'}</h3><span>${units(nU)} en total</span></div>
       <div class="li-tools"><span>Toca cada producto para ver ${cust ? 'lo que el cliente personalizó' : 'su detalle'}.</span><button class="adm-btn ghost sm" data-aact="expand">Abrir o cerrar todos</button></div>
       <div class="li-list">${groupItems(o).map((i, k, arr) => { const p = prod(i.pid) || {}; const promo = i.total < i.unit * i.qty;
@@ -1788,9 +1847,10 @@ function invoice(o){
       </div>
       <div class="inv-hist"><h4>Historial del pedido</h4><ol>${o.history.slice().reverse().map(h => `<li><time>${fdt(h.at)}</time><span>${esc(h.s)}</span></li>`).join('')}</ol></div>
       <p class="inv-legal">Detalle interno del pedido. No sustituye la factura fiscal.</p>
+      </div>
     </div>
   </article>
-  <div class="inv-actions">
+  ${full ? `<div class="inv-actions">
     <div><h5>Estado del pedido</h5><div class="adm-steps">${STATUS.map((s,i) => `<button class="adm-step ${o.status !== 'cancelado' && i <= si ? 'done' : ''} ${i === si ? 'cur' : ''}" data-aset="${s[0]}"><span class="nb">${i + 1}</span>${s[1]}</button>`).join('')}</div></div>
     <div><h5>Pago</h5><div class="adm-arow"><div class="adm-seg">${Object.entries(PSLBL).filter(([k]) => k !== 'anticipo' || T.dep).map(([k,v]) => `<button class="${o.payStatus === k ? 'on' : ''}" data-apay="${k}">${v}</button>`).join('')}</div></div></div>
     <div class="adm-arow">
@@ -1798,7 +1858,7 @@ function invoice(o){
       ${framed ? '' : `<button class="adm-btn ghost sm" data-aact="print">${ic('print')}Imprimir o guardar PDF</button>`}
       ${o.status === 'cancelado' ? `<button class="adm-cancel" data-aset="nuevo">Reactivar pedido</button>` : `<button class="adm-cancel" data-aset="cancelado">Cancelar pedido</button>`}
     </div>
-  </div>`;
+  </div>` : ''}`;
 }
 function bars(rows){
   const max = Math.max(1, ...rows.map(r => r[1]));
@@ -1873,15 +1933,18 @@ function note(msg){ const t = document.createElement('div'); t.className = 'adm-
 D('adm') || document.body.insertAdjacentHTML('beforeend', '<div id="adm" hidden role="region" aria-label="Panel administrativo"></div>');
 const root = D('adm');
 root.addEventListener('click', e => {
+  if (e.target.dataset && e.target.dataset.modal){ fullView = false; render(); return; }
   const b = e.target.closest('button,a'); if (!b) return;
   const d = b.dataset, o = list.find(x => x.id === sel);
   if (d.atab){ tab = d.atab; showDetail = false; render(); (C.standalone ? window : root).scrollTo(0,0); }
-  else if (d.aord){ sel = d.aord; showDetail = true; render(); if (innerWidth < 1024) (C.standalone ? window : root).scrollTo(0,0); }
+  else if (d.aord){ sel = d.aord; fullView = false; showDetail = true; render(); if (innerWidth < 1024) (C.standalone ? window : root).scrollTo(0,0); }
   else if (d.ast){ f.st = d.ast; sel = null; render(); }
-  else if (d.aset && o){ setStatus(o, d.aset); }
+  else if (d.aset && o){ if (d.aset === 'cancelado' && !confirm('¿Seguro que quieres cancelar el pedido ' + o.id + '?')) return; setStatus(o, d.aset); if (d.aset === 'cancelado'){ fullView = false; sel = null; showDetail = false; render(); note('Pedido ' + o.id + ' cancelado. Lo encuentras en «Cancelados».'); } }
   else if (d.apay && o){ setPay(o, d.apay); }
-  else if (d.anext && o){ setStatus(o, d.anext); if (d.anext === 'entregado'){ sel = null; showDetail = false; render(); note('Pedido ' + o.id + ' entregado. Lo encuentras en la pestaña «Entregado».'); } }
+  else if (d.anext && o){ setStatus(o, d.anext); if (d.anext === 'entregado'){ sel = null; showDetail = false; fullView = false; render(); note('Pedido ' + o.id + ' entregado. Lo encuentras en la pestaña «Entregado».'); } }
   else if (d.aact === 'back'){ showDetail = false; render(); }
+  else if (d.aact === 'full'){ fullView = true; render(); }
+  else if (d.aact === 'closefull'){ fullView = false; render(); }
   else if (d.aact === 'print'){ root.querySelectorAll('details.li').forEach(x => x.open = true); window.print(); }
   else if (d.aact === 'expand'){ const ds = [...root.querySelectorAll('details.li')]; const open = !ds.every(x => x.open); ds.forEach(x => x.open = open); }
   else if (d.aact === 'store'){ if (C.standalone) location.href = C.storeUrl; else location.hash = 'inicio'; }
@@ -1922,6 +1985,7 @@ if (C.standalone){
   setInterval(() => { if (!cloud && canStore && store.get('admOrders', []).length !== list.length) reload(); }, 4000);
 }
 sync();
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && fullView){ fullView = false; render(); } });
 if (cloud) setInterval(() => { if (!root.hidden && authed() && !document.hidden) loadCloud(true); }, 20000);
 })();
 </script>
