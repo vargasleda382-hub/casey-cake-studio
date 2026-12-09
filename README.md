@@ -12,8 +12,36 @@ Proyecto de Comercio Electrónico · CEUTEC · Sección 416 · Grupo 1 · Fase 2
 - Carrito y pago: cupones, promo 2 bandejas de cupcakes por L. 350, delivery por zona o retiro en col. Los Maestros, pago por transferencia, efectivo o tarjeta simulada, anticipo del 40% solo desde L. 3,000 y comprobante con envío por WhatsApp
 - Contacto con WhatsApp, punto de retiro, horario y formulario
 
-Todo está en un solo archivo, `index.html` (estilos, íconos, imágenes y código incluidos).
+- Panel administrativo de pedidos: estados, pagos, filtros y detalle de cada pedido
+
 Los pagos y las existencias son simulados: no se realizan cobros reales.
+
+## Archivos
+| Archivo | Qué es |
+|---|---|
+| `index.html` | Tienda (estilos, íconos, imágenes y código incluidos en un solo archivo) |
+| `admin.html` | Panel administrativo (también en `index.html#admin`): https://vargasleda382-hub.github.io/casey-cake-studio/admin.html |
+| `database/schema.sql` | Estructura de la base de datos (PostgreSQL / Supabase) |
+| `database/seed.sql` | Productos, cupones y zonas de entrega iniciales |
+
+## Base de datos
+Diseñada para [Supabase](https://supabase.com) (plan gratuito). Por ahora el sitio guarda los
+datos en el navegador (`localStorage`); estos archivos dejan lista la base para conectarlo.
+
+1. Crea un proyecto en Supabase.
+2. En **SQL Editor**, ejecuta `database/schema.sql` y después `database/seed.sql`.
+3. En **Authentication → Users**, crea el usuario de la administradora (correo + contraseña).
+4. En **Authentication → Sign In / Providers**, desactiva **Allow new users to sign up**:
+   cualquier usuario con sesión tiene acceso total a los pedidos.
+
+Tablas: `products`, `product_presentations`, `coupons`, `delivery_zones`, `settings`,
+`orders`, `order_items`, `order_history`.
+
+- Los visitantes solo pueden leer el catálogo y crear pedidos con la función `create_order`,
+  que recalcula precios, cupón, envío y anticipo en el servidor y descuenta el stock.
+- Solo un usuario con sesión iniciada (la administradora) puede ver y editar pedidos.
+- El historial del pedido se registra solo al cambiar el estado o el pago.
+- Los cupones solo valen dentro de sus fechas (`valid_from` – `valid_to`).
 
 ## Cupones de prueba
 | Cupón | Beneficio | Compra mínima |
@@ -26,7 +54,7 @@ Los pagos y las existencias son simulados: no se realizan cobros reales.
 Tarjeta de prueba: `4242 4242 4242 4242`, vencimiento `12/28`, CVV `123`.
 
 ## Cómo desplegar en GitHub Pages
-1. Sube `index.html`, `README.md` y `.nojekyll` a la raíz del repositorio `casey-cake-studio`.
+1. Sube `index.html`, `admin.html`, `README.md` y `.nojekyll` a la raíz del repositorio `casey-cake-studio`.
 2. Ve a **Settings → Pages**.
 3. En **Build and deployment → Source** elige **Deploy from a branch**.
 4. En **Branch** elige **main** y la carpeta **/ (root)**, y toca **Save**.
