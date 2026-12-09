@@ -326,5 +326,12 @@ begin
   end loop;
 end $$;
 
+-- Permisos de tabla (los proyectos nuevos de Supabase no los dan automáticamente).
+-- Visitantes: solo leen el catálogo. Pedidos y cupones quedan fuera de su alcance.
+grant usage on schema public to anon, authenticated;
+grant select on products, product_presentations, delivery_zones, settings to anon;
+grant select, insert, update, delete on products, product_presentations, coupons, delivery_zones,
+  settings, orders, order_items, order_history to authenticated;
+
 revoke all on function create_order(jsonb) from public;
 grant execute on function create_order(jsonb) to anon, authenticated;
